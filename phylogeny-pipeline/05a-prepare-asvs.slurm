@@ -4,12 +4,31 @@
 #SBATCH --get-user-env       #Replicate login environment
 
 ##NECESSARY JOB SPECIFICATIONS
-#SBATCH --job-name=phylo-05-place
+#SBATCH --job-name=phylo-05a-prepare
 #SBATCH --time=72:00:00
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=24
 #SBATCH --mem=340GB
-#SBATCH --output=logs/phylo-05-place-log.%j
+#SBATCH --output=logs/phylo-05a-prepare-log.%j
+
+# 05a: everything in placement that does not depend on which tree is used. It runs
+# once, and 05b-place-asvs.slurm then places the result on each tree (searches 1-4).
+#   1. screen ASVs against SILVA and drop non-eukaryotes
+#   2. add ASVs to the pruned reference alignment without changing its columns
+#   3. split references from queries and drop queries with too few aligned bases
+#   4. write the taxonomy and Amorphea outgroup for exactly the references placed on
+#
+# Input: ASV_FASTA, PLACE_REF_ALN (from 04c-prune-references.R), reference-taxonomy.tsv
+# Output, in 05-placement/ (shared by every 05b task):
+#   reference.fasta          reference part of the alignment (from epa-ng --split)
+#   query-filtered.fasta     ASVs to place
+#   placement-taxonomy.tsv   taxonomy of the references in reference.fasta only
+#   root-outgroup.txt        Amorphea references, for rooting gappa assign
+#   silva-best-hit.tsv, asvs-non-eukaryote.txt, asv-aligned-bases.tsv (filter records)
+#
+# Usage, from phylogeny-pipeline/:
+#   sbatch 05a-prepare-asvs.slurm
+#   sbatch --dependency=afterok:<05a job id> 05b-place-asvs.slurm
 
 set -eo pipefail
 source "${SLURM_SUBMIT_DIR}/config.sh"
@@ -18,6 +37,13 @@ load_phylo_env
 THREADS=${SLURM_CPUS_PER_TASK}
 mkdir -p "${PLACE_DIR}"
 cd "${PLACE_DIR}"
+
+# The pruned alignment comes from 04c-prune-references.R. If 03 was rerun after it,
+# it is stale, so stop instead of adding ASVs to an old alignment.
+[ -s "${PLACE_REF_ALN}" ] || { echo "${PLACE_REF_ALN} missing: run Rscript 04c-prune-references.R"; exit 1; }
+[ "${PLACE_REF_ALN}" -nt "${ALN_DIR}/reference-trimmed.fasta" ] \
+  || { echo "${PLACE_REF_ALN} is older than reference-trimmed.fasta: rerun 04c-prune-references.R"; exit 1; }
+echo "References from ${PLACE_REF_ALN}"
 
 echo "Screen ASVs against SILVA for non-eukaryotes"
 vsearch --usearch_global "${ASV_FASTA}" \
@@ -46,11 +72,11 @@ fi
 
 echo "Add ASVs to the reference alignment without changing its columns"
 mafft --6merpair --thread "${THREADS}" --keeplength \
-  --addfragments asvs-screened.fasta "${ALN_DIR}/reference-trimmed.fasta" \
+  --addfragments asvs-screened.fasta "${PLACE_REF_ALN}" \
   | seqkit seq -u -w 0 > reference-plus-asvs.afa
 
 rm -f query.fasta.gz query.fasta reference.fasta
-epa-ng --split "${ALN_DIR}/reference-trimmed.fasta" reference-plus-asvs.afa --outdir . --redo
+epa-ng --split "${PLACE_REF_ALN}" reference-plus-asvs.afa --outdir . --redo
 [ -s query.fasta ] || { echo "epa-ng --split did not produce query.fasta"; exit 1; }
 
 echo "Drop ASVs with fewer than ${MIN_ALIGNED_BP} aligned bases"
@@ -60,58 +86,18 @@ awk -v min="${MIN_ALIGNED_BP}" 'NR % 2 == 1 { h = $0; next }
   <(seqkit seq -w 0 query.fasta) > query-filtered.fasta
 echo "ASVs in query: $(grep -c '>' query-filtered.fasta) of $(grep -c '>' asvs-screened.fasta)"
 
-echo "Fit GTR+G on the fixed reference tree, the model EPA-ng places with"
-raxml-ng --evaluate \
-  --msa reference.fasta \
-  --tree "${TREE_DIR}/reference.treefile" \
-  --model GTR+G4+F \
-  --prefix reference-model \
-  --threads "${THREADS}" \
-  --redo
-
-# The bestModel line reads: model string, partition name = sites
-MODEL=$(cut -d',' -f1 reference-model.raxml.bestModel)
-echo "Model: ${MODEL}"
-
-echo "Place ASVs"
-mkdir -p epa
-epa-ng \
-  --ref-msa reference.fasta \
-  --tree reference-model.raxml.bestTree \
-  --query query-filtered.fasta \
-  --model "${MODEL}" \
-  --rate-scalers on \
-  --threads "${THREADS}" \
-  --outdir epa \
-  --redo
-
-echo "Summarize placements"
-mkdir -p gappa
-gappa examine graft \
-  --jplace-path epa/epa_result.jplace \
-  --threads "${THREADS}" \
-  --out-dir gappa \
-  --allow-file-overwriting
-
-gappa examine edpl \
-  --jplace-path epa/epa_result.jplace \
-  --threads "${THREADS}" \
-  --out-dir gappa \
-  --allow-file-overwriting
+# Taxonomy for exactly the references being placed on: reference-taxonomy.tsv still
+# lists the pruned references, so filter it to the IDs in reference.fasta.
+grep '>' reference.fasta | sed 's/^>//; s/[[:space:]].*//' > placed-references.txt
+awk -F'\t' 'FNR == NR { keep[$1]; next } $1 in keep' placed-references.txt \
+  "${REF_DIR}/reference-taxonomy.tsv" > placement-taxonomy.tsv
+[ "$(wc -l < placement-taxonomy.tsv)" -eq "$(wc -l < placed-references.txt)" ] \
+  || { echo "placement-taxonomy.tsv does not cover every reference"; exit 1; }
+echo "References: $(wc -l < placement-taxonomy.tsv)"
 
 # Taxonomic labels depend on the root, and the tree's own root is arbitrary, so root on Amorphea
 awk -F'\t' '{ split($2, r, ";"); if (r[2] == "Obazoa" || r[2] == "Amoebozoa") print $1 }' \
-  "${REF_DIR}/reference-taxonomy.tsv" > root-outgroup.txt
+  placement-taxonomy.tsv > root-outgroup.txt
 echo "Outgroup references: $(wc -l < root-outgroup.txt)"
-
-gappa examine assign \
-  --jplace-path epa/epa_result.jplace \
-  --taxon-file "${REF_DIR}/reference-taxonomy.tsv" \
-  --root-outgroup root-outgroup.txt \
-  --per-query-results \
-  --best-hit \
-  --threads "${THREADS}" \
-  --out-dir gappa \
-  --allow-file-overwriting
 
 echo "Done"

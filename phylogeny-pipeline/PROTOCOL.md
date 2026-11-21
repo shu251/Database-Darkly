@@ -12,6 +12,11 @@ Rhodophyta was added to the constraint and one misplaced forced reference was dr
 so steps 02–04 must be rerun again (step 6, decisions). ASV placement (step 7) has not
 been run.
 
+**Status on 2026-11-18:** the third tree (5 constrained searches + 1 unconstrained,
+4,245 references) is finished and reviewed (step 6). Search 1 was chosen, and
+*Bulbochaete* (`EF616484.1.1801_U`) was pruned from it with `04c-prune-references.R`,
+leaving 4,244 references. Step 05 is ready to run on the pruned tree.
+
 Job logs are written to `logs/`.
 
 ## 1. Approach
@@ -502,18 +507,121 @@ outputs moved to `04-tree/run2-constrained/` first.
   4. computes SH-aLRT on the chosen tree without the constraint (`-te`, `-alrt 1000`),
      written to `reference-support.treefile`. These are the supports to report.
 
+**Third tree (array job 20466180, 04b job 20551440, 4,245 references; current).**
+The five constrained searches and the unconstrained one finished 2026-11-12 to
+2026-11-16, and 04b finished 2026-11-16. They were reviewed on 2026-11-18 with
+`compare-tree-versions.R` (tree 2, s1–s5, unconstrained; output in
+`04-tree/compare/versions/`), plus a per-tip check of the problem references.
+
+| search | log-likelihood | p-AU (against all 6) |
+|---|---|---|
+| 1 (chosen) | −1,596,523.43 | 4.7e-186 |
+| 2 | −1,596,773.94 | 2.8e-07 |
+| 3 | −1,596,813.24 | 6.3e-78 |
+| 4 | −1,596,598.95 | 3.2e-45 |
+| 5 | −1,597,006.12 | 2.4e-05 |
+| 6 (unconstrained) | −1,594,503.41 | 1 |
+
+*AU test.* The data reject every constrained tree compared with the unconstrained one,
+which fits about 2,000 log-likelihood units better. The unconstrained tree, however,
+recovers none of Opisthokonta, Alveolata, Stramenopiles, Rhizaria, Discoba or
+Amoebozoa as a clade. 18S alone therefore favours a backbone that phylogenomics
+rejects, and the constraint is kept. The methods must say that the enforced backbone
+is significantly worse than the unconstrained tree on 18S alone. This AU test
+included the unconstrained tree, so it does not show whether search 1 is
+significantly better than searches 2–5.
+
+*Stability.* Normalized RF among the constrained searches is 0.23–0.27 (raw
+1,962–2,336 of 8,484). Against tree 2 it is 0.32–0.33 (pruned to shared references),
+and against the unconstrained search 0.29. The searches still end on different
+topologies, and searches 1 and 4 are only 76 units apart.
+
+*Chosen tree (search 1).*
+
+| check | result |
+|---|---|
+| Cyanidiales | all 8 inside Rhodophyta, as a basal grade (fixed by the Rhodophyta constraint) |
+| Foraminifera | monophyletic; stem 0.27, down from 1.00 in tree 2; SH-aLRT 100 |
+| Forced references | 177 of 178 next to their own division |
+| Malawimonadidae (`PP680531.1.3998_U`) | sister to Mantamonadidea (2 references); sister to Metamonada in search 3 and next to Cryptophyta + Telonemia in search 5, so unstable |
+| *Bulbochaete* (`EF616484.1.1801_U`, branch 1.65) | sister to Parabasalia, inside Metamonada; pruned (below) |
+| Nephroselmidaceae (`GU825178.1.1416_U`), *Paravannella* (`KF895375.1.2066_U`) | next to Metamonada in searches 1, 3 and 5 |
+| Metamonada | Preaxostyla and the `OR9958xx` Metamonada form a basal grade in every search (16 outside the best clean clade in searches 3 and 5); in search 1 *Bulbochaete* inside the group raises this to 44 outside, 2,135 intruders |
+| Haptophyta, Cryptophyta, Telonemia, Picozoa | monophyletic, SH-aLRT 99.5–100; one centrohelid (`AF534711.1.1774_U`) is sister to Haptophyta, within Haptista |
+| Chlorophyta | not monophyletic (stem SH-aLRT 0), because of *Bulbochaete* and Nephroselmidaceae |
+| Unconstrained SH-aLRT | 71.1% of nodes ≥ 80, median 92.4 (tree 2: 72.4%) |
+| Tree length / terminal median | 581.4 (28.2% internal) / 0.050 |
+| Longest branches | unchanged: *Reticularia* (4.37), *Creneis* (3.25), *Netzelia* (2.09), *Squamamoeba* (1.65), *Kipferlia* (1.65) |
+
+**Decision (2026-11-18): prune *Bulbochaete* instead of rerunning 02–04.**
+`EF616484.1.1801_U` is not a forced reference. It sits somewhere different in every
+tree (next to TSAR in tree 2, inside Metamonada in search 1, sister to Rhizaria in
+search 5), and inside Metamonada it could pull ASVs from either group onto the wrong
+branch. Removing it at step 02 would cost another 5-day array. It is removed from the
+finished trees instead:
+
+```
+module load GCC/13.3.0 OpenMPI/5.0.3 R-bundle-CRAN/2024.11
+Rscript 04c-prune-references.R
+```
+
+`04c-prune-references.R` reads the references to remove from `prune-references.tsv`
+(ID, lineage, reason) and drops them with `ape::drop.tip`, which merges the two
+branches left around each removed tip. It writes, next to each original (the
+originals are not changed):
+
+| output | used for |
+|---|---|
+| `04-tree/reference-pruned.treefile` | chosen tree (search 1), pruned; for viewing and reporting |
+| `04-tree/reference-support-pruned.treefile` | unconstrained SH-aLRT, for reporting |
+| `04-tree/search-N/reference-pruned.treefile` | each search; 05b places on searches 1–4 |
+| `03-alignment/reference-trimmed-pruned.fasta` | reference alignment 05a adds ASVs to (`PLACE_REF_ALN` in `config.sh`) |
+
+The script stops if a listed reference is missing from a tree or the alignment, and
+checks that the pruned tree and alignment hold the same references (4,244 on
+2026-11-18). The alignment must be pruned too: `epa-ng --split` would otherwise treat
+*Bulbochaete* as a query. Step 05 refits branch lengths and the model on the pruned
+tree (`raxml-ng --evaluate`). The remaining topology was inferred with *Bulbochaete*
+present, so it is the search 1 ML tree minus one tip, not a new ML tree. ASVs of
+Oedogoniales will place near the other Chlorophyceae. Rerun the script after any rerun of
+04/04b; 05b stops if a search's `reference-pruned.treefile` is older than its
+`reference.treefile`.
+
 ## 7. ASV placement (not yet run)
 
-`05-place-asvs.slurm` will:
+Since 2026-11-18 placement runs in two parts, because the ASVs are placed on four
+trees (searches 1–4, the ones the AU test in 04d did not reject; step 6, open items).
+The part that does not depend on the tree runs once.
+
+`05a-prepare-asvs.slurm` (once):
 
 1. Screen ASVs against SILVA with VSEARCH at 90% identity. An ASV is flagged as
    non-eukaryote only if none of its top hits is eukaryotic.
-2. Add ASVs to the trimmed alignment without changing its columns
+2. Add ASVs to the pruned trimmed alignment (`PLACE_REF_ALN`, from
+   `04c-prune-references.R`) without changing its columns
    (`mafft --6merpair --keeplength --addfragments`).
-3. Drop ASVs with fewer than 150 aligned bases.
-4. Fit GTR+G4+F on the fixed tree with `raxml-ng --evaluate`.
-5. Place ASVs with EPA-ng, using that model and `--rate-scalers on`.
-6. Summarize with `gappa examine graft`, `edpl` and `assign`, rooting on Amorphea.
+3. Split references from queries (`epa-ng --split`) and drop ASVs with fewer than 150
+   aligned bases.
+4. Write `placement-taxonomy.tsv`, the taxonomy of exactly the references placed on
+   (`reference-taxonomy.tsv` still lists the pruned *Bulbochaete*), and the Amorphea
+   outgroup from it.
+
+`05b-place-asvs.slurm` (Slurm array; task N places on
+`04-tree/search-N/reference-pruned.treefile`, output in `05-placement/search-N/`):
+
+5. Fit GTR+G4+F on the fixed tree with `raxml-ng --evaluate`.
+6. Place ASVs with EPA-ng, using that model and `--rate-scalers on`.
+7. Summarize with `gappa examine graft`, `edpl` and `assign`, rooting on Amorphea.
+
+```
+sbatch 05a-prepare-asvs.slurm
+sbatch --dependency=afterok:<05a job id> 05b-place-asvs.slurm   # array 1-4
+```
+
+Search 1 is the chosen tree and the one results are reported on. Searches 2–4 test
+robustness: an ASV whose assignment is the same on all four is robust to the
+uncertainty in the tree, and one whose assignment changes is flagged. If 04d is rerun
+and a different set of searches survives, change `--array` in 05b.
 
 ## Corrections made along the way
 
@@ -541,18 +649,48 @@ None of these affected a final output.
   `check-lost-lineages.sh` reports only Ancyromonadida_XXXX, as expected.
 - Done 2026-11-10: 03 (job 20452011) → `check-alignment.slurm` (job 20452012) reviewed
   (section 5, third alignment).
-- In progress 2026-11-10: 04 array job 20466180 (searches 1–5 constrained, 6
-  unconstrained), and after it succeeds, 04b job 20466186.
-- Once 04b finishes, rerun the tree review on the chosen tree: Cyanidiales placed with
-  the red algae, Malawimonadidae, forced references, Foraminifera stem. Also record the
-  RF spread and the AU result, which says whether the data reject the constrained trees.
-- After placement, check whether ASVs pile up on the long Foraminifera stem (1.00) or on
-  the misplaced *Bulbochaete* and Nephroselmidaceae branches.
+- Done 2026-11-16: 04 array job 20466180 and 04b job 20551440 (search 1 chosen).
+- Done 2026-11-18: third tree reviewed (Cyanidiales, Malawimonadidae, forced
+  references, Foraminifera stem, RF spread, AU result; step 6). *Bulbochaete* pruned
+  with `04c-prune-references.R`.
+- Done 2026-11-18: AU test of searches 1–5 only, `04d-au-constrained.slurm`
+  (job 20598763). Searches 1–4 are not rejected; search 5 is:
+
+  | search | logL (pruned) | deltaL | bp-RELL | p-AU |
+  |---|---|---|---|---|
+  | 1 (chosen) | −1,595,924.41 | 0 | 0.566 | 0.743 |
+  | 4 | −1,596,007.66 | 83.2 | 0.308 | 0.486 |
+  | 2 | −1,596,178.52 | 254.1 | 0.070 | 0.19 |
+  | 3 | −1,596,207.57 | 283.2 | 0.051 | 0.14 |
+  | 5 | −1,596,404.41 | 480.0 | 0.005 | 0.030 (rejected) |
+
+  Search 1 remains the best tree and the one placement is reported on, but the data
+  cannot tell it apart from searches 2–4, even though those differ from it at 23–27%
+  of bipartitions (normalized RF). The robustness comparison in step 05 therefore
+  covers searches 1–4, not only the top two (decided 2026-11-18; step 7). Details of
+  the test: the 04b AU test included the unconstrained search, which rejected all
+  five, so it cannot say whether search 1 beats searches 2–5. 04d runs the same test
+  (`-z`, `-n 0`, `-zb 10000 -au`, GTR+F+R10, seed 20261101) on the five pruned trees
+  (`search-N/reference-pruned.treefile`) and the pruned alignment, the same references
+  step 05 places on. Output: `04-tree/compare-constrained/au-constrained.iqtree` and
+  `au-constrained.tsv`. Searches with p-AU ≥ 0.05 fit about as well as the best and
+  will all be used in the step 05 robustness comparison; rejected ones are left out.
+- Decided 2026-11-18: Nephroselmidaceae `GU825178.1.1416_U` and *Paravannella*
+  `KF895375.1.2066_U` are kept. Both sit next to Metamonada in searches 1, 3 and 5,
+  but neither is a long branch and their position is stable, unlike *Bulbochaete*.
+  Keeping them gives related ASVs a reference. After placement, check ASVs placed on
+  or next to them before trusting a Metamonada assignment.
+- Malawimonadidae (`PP680531.1.3998_U`, forced) changes position between searches.
+  Read ASV placements on it as uncertain.
+- After placement, check whether ASVs pile up on the Foraminifera stem (0.27 in the
+  third tree, 1.00 in the second) or on the Nephroselmidaceae branch next to Metamonada.
 - Support: report the unconstrained SH-aLRT from 04b. UFBoot is no longer run; it did not
   converge in either earlier tree. Supports on the enforced groups from a constrained run
   are not measurements and must not be reported.
-- Later, in step 05: place the ASVs on the two best constrained trees and compare
-  their assignments, to test how robust the placements are.
+- Next: run 05a, then the 05b array on searches 1–4 (step 7), and compare each ASV's
+  assignment across the four trees.
+- `smoke-test.slurm` still calls the old `05-place-asvs.slurm` and does not run 04b,
+  04c or 04d, so it cannot test placement. Update it before relying on it again.
 - Check whether the longest branches (for example `JX481311.1.1276_G`, `EF616484.1.1801_U`)
   are real fast evolution or misalignment or chimeras.
 
