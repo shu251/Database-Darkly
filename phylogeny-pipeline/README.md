@@ -23,7 +23,10 @@ no log.
 | Alignment | `sbatch 03-align-trim.slurm` | trimmed alignment length |
 | Tree searches | move any earlier `04-tree/` outputs aside, then `sbatch 04-reference-tree.slurm` (array of 6: 5 constrained seeds, 1 unconstrained) | every `search-N/reference.log` ends with a date |
 | Choose tree | `sbatch --dependency=afterok:<array job id> 04b-compare-trees.slurm` | `compare/search-loglik.tsv`, RF distances, AU test; long branches and major groups in `reference.treefile` |
-| Placement | `sbatch 05-place-asvs.slurm` | ASVs dropped at each filter |
+| Prune references | `Rscript 04c-prune-references.R` (login node, after `module load GCC/13.3.0 OpenMPI/5.0.3 R-bundle-CRAN/2024.11`); list in `prune-references.tsv` | pruned tree and alignment hold the same number of references |
+| Compare constrained trees | `sbatch 04d-au-constrained.slurm` (after 04c) | `compare-constrained/au-constrained.tsv`: searches with p-AU ≥ 0.05 are kept for the robustness comparison |
+| Prepare ASVs | `sbatch 05a-prepare-asvs.slurm` | ASVs dropped at each filter; reference count matches the pruned tree |
+| Placement | `sbatch --dependency=afterok:<05a job id> 05b-place-asvs.slurm` (array 1–4: one task per search not rejected by 04d) | every `search-N/gappa/per_query.tsv` written |
 
 Paths and thresholds are all in `config.sh`. Outputs go to
 `/scratch/group/hu-lab/deepsea-18S-merged-outputs/phylo-placement/`.
@@ -56,7 +59,9 @@ length, reason and lineage:
 
 ## Main outputs
 
-In `05-placement/`:
+In `05-placement/`, shared by all trees (05a): `reference.fasta`, `query-filtered.fasta`,
+`placement-taxonomy.tsv`, `root-outgroup.txt` and the filter records below. Per tree,
+in `05-placement/search-N/` (05b; search 1 is the chosen tree, the one to report):
 
 | file | contents |
 |---|---|
@@ -64,8 +69,8 @@ In `05-placement/`:
 | `gappa/epa_result.newick` | reference tree with ASVs grafted on, for iTOL or ggtree |
 | `gappa/per_query.tsv` | taxonomy per ASV from its placement |
 | `gappa/edpl_list.csv` | placement uncertainty per ASV |
-| `silva-best-hit.tsv`, `asvs-non-eukaryote.txt` | SILVA screen results |
-| `asv-aligned-bases.tsv` | aligned bases per ASV after trimming |
+| `silva-best-hit.tsv`, `asvs-non-eukaryote.txt` | SILVA screen results (shared, 05a) |
+| `asv-aligned-bases.tsv` | aligned bases per ASV after trimming (shared, 05a) |
 
 ## Interpreting placements
 
@@ -95,8 +100,9 @@ All in `04-tree/` under the output folder:
 | tree 2 | `run2-constrained/reference.treefile` | 4,246 | 2,243 | backbone constraint without Rhodophyta, one search |
 | tree 3 | `search-1/` … `search-5/` | 4,245 | 2,206 | constraint with Rhodophyta, 5 seeds |
 | tree 3, unconstrained | `search-6/` | 4,245 | 2,206 | no constraint, same alignment as searches 1–5 |
-| chosen tree | `reference.treefile` (copied by 04b) | 4,245 | 2,206 | best-logL search of 1–5; placement uses this one |
+| chosen tree | `reference.treefile` (copied by 04b) | 4,245 | 2,206 | best-logL search of 1–5 |
 | support | `reference-support.treefile` (04b) | 4,245 | 2,206 | chosen tree with unconstrained SH-aLRT on each branch |
+| pruned | `reference-pruned.treefile`, `reference-support-pruned.treefile` (04c) | 4,244 | 2,206 | chosen tree without the references in `prune-references.tsv`; placement uses this one |
 
 ### Which numbers can be compared
 
@@ -201,15 +207,15 @@ of 0.363 on 4,115 shared references.
 | pattern | likely meaning | what to do |
 |---|---|---|
 | group recovered in every search and version | robust to search, constraint and reference set | describe it as consistent |
-| differs among seeds 1–5 (same alignment, model and constraint) | the data barely separate the alternatives, or the search is stuck | not a result in either form; check SH-aLRT, and compare placements on the two best trees (step 05) |
+| differs among seeds 1–5 (same alignment, model and constraint) | the data barely separate the alternatives, or the search is stuck | not a result in either form; check SH-aLRT, and compare placements on searches 1–4 (step 05) |
 | differs between trees 2 and 3 but stable across seeds | caused by the change made between versions (Rhodophyta constraint, one reference dropped, new alignment) | record which change, in `PROTOCOL.md` |
 | differs between constrained searches and search 6 | the constraint moves it | look at the AU test; if search 6 is not significantly better, the constrained form is acceptable |
 | group pulled toward a long branch, or a long branch moves between versions | possible long-branch attraction or a bad sequence | check the sequence; consider removing or constraining it, as was done for Cyanidiales |
 
 For placement, what matters is whether ASVs would land on a different lineage. A
 rearrangement among closely related references changes RF but not the assignments.
-That is why step 05 places the ASVs on the two best constrained trees and compares the
-results.
+That is why step 05 places the ASVs on every constrained search the AU test in 04d does
+not reject (searches 1–4) and compares the results.
 
 ### References
 

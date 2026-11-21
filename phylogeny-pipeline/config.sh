@@ -38,6 +38,11 @@ TREE_MODEL=GTR+F+R10   # BIC choice in both earlier full trees; fixed so every s
 TREE_NSTOP=500         # stop a search after this many iterations without improvement (IQ-TREE default 100)
 TREE_SEED=20261101     # search N uses TREE_SEED + N
 
+# Placement input (05a): the trimmed alignment without the references in
+# prune-references.tsv, written by 04c-prune-references.R. 05b places on
+# search-N/reference-pruned.treefile, pruned by the same script, so the two match.
+PLACE_REF_ALN=${ALN_DIR}/reference-trimmed-pruned.fasta
+
 # ASV screening (05)
 SILVA_SCREEN_ID=0.90   # drop ASVs whose best SILVA hit at this identity is not eukaryotic
 MIN_ALIGNED_BP=150     # drop ASVs with fewer aligned bases than this after trimming
