@@ -17,6 +17,15 @@ been run.
 *Bulbochaete* (`EF616484.1.1801_U`) was pruned from it with `04c-prune-references.R`,
 leaving 4,244 references. Step 05 is ready to run on the pruned tree.
 
+**Status on 2026-11-21:** we built a reference tree of about 4,245 PR2 18S sequences,
+including 178 forced references, for placing hard-to-classify deep-sea ASVs. To make
+the tree reliable, we kept a supergroup backbone constraint (with Rhodophyta added),
+ran five constrained searches plus one unconstrained, chose search 1 as the best tree,
+and pruned the wandering *Bulbochaete* reference. An AU test showed that searches 1–4
+fit the data about equally well, so the ASVs are now being placed on all four trees
+(05a job 20640338, 05b array job 20640339) to check that each ASV's assignment holds
+across them.
+
 Job logs are written to `logs/`.
 
 ## 1. Approach
@@ -687,8 +696,9 @@ None of these affected a final output.
 - Support: report the unconstrained SH-aLRT from 04b. UFBoot is no longer run; it did not
   converge in either earlier tree. Supports on the enforced groups from a constrained run
   are not measurements and must not be reported.
-- Next: run 05a, then the 05b array on searches 1–4 (step 7), and compare each ASV's
-  assignment across the four trees.
+- Submitted 2026-11-21: 05a (job 20640338), then the 05b array on searches 1–4
+  (job 20640339, `afterok` on 05a; step 7). Next: check the logs, then compare each
+  ASV's assignment across the four trees.
 - `smoke-test.slurm` still calls the old `05-place-asvs.slurm` and does not run 04b,
   04c or 04d, so it cannot test placement. Update it before relying on it again.
 - Check whether the longest branches (for example `JX481311.1.1276_G`, `EF616484.1.1801_U`)
