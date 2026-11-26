@@ -14,7 +14,8 @@
 # 05a: everything in placement that does not depend on which tree is used. It runs
 # once, and 05b-place-asvs.slurm then places the result on each tree (searches 1-4).
 #   1. screen ASVs against SILVA and drop non-eukaryotes
-#   2. add ASVs to the pruned reference alignment without changing its columns
+#   2. orient ASVs to the references (vsearch --orient), then add them to the pruned
+#      reference alignment without changing its columns
 #   3. split references from queries and drop queries with too few aligned bases
 #   4. write the taxonomy and Amorphea outgroup for exactly the references placed on
 #
@@ -70,9 +71,27 @@ else
   seqkit seq -u -w 0 "${ASV_FASTA}" > asvs-screened.fasta
 fi
 
+# Safeguard: MAFFT aligns each ASV in the orientation it is given, so a
+# reverse-complemented ASV would be misaligned and misplaced. Orient every ASV against
+# the references first. In the 2026-11-23 run all 26,223 orientable ASVs were already
+# forward (665 undetermined, mostly adapter artifacts), so this changed nothing for the
+# current ASV set; it guards future ASV sets. Undetermined ASVs are kept as they are.
+echo "Orient ASVs to the references"
+seqkit seq -g -w 0 "${PLACE_REF_ALN}" > references-ungapped.fasta
+vsearch --orient asvs-screened.fasta \
+  --db references-ungapped.fasta \
+  --fastaout asvs-oriented.fasta \
+  --notmatched asvs-orient-undetermined.fasta \
+  --tabbedout asv-orientation.tsv \
+  --threads "${THREADS}"
+echo "Orientation: $(cut -f2 asv-orientation.tsv | sort | uniq -c | tr '\n' ' ')"
+cat asvs-oriented.fasta asvs-orient-undetermined.fasta | seqkit seq -u -w 0 > asvs-to-align.fasta
+[ "$(grep -c '>' asvs-to-align.fasta)" -eq "$(grep -c '>' asvs-screened.fasta)" ] \
+  || { echo "orientation step lost ASVs"; exit 1; }
+
 echo "Add ASVs to the reference alignment without changing its columns"
 mafft --6merpair --thread "${THREADS}" --keeplength \
-  --addfragments asvs-screened.fasta "${PLACE_REF_ALN}" \
+  --addfragments asvs-to-align.fasta "${PLACE_REF_ALN}" \
   | seqkit seq -u -w 0 > reference-plus-asvs.afa
 
 rm -f query.fasta.gz query.fasta reference.fasta
@@ -84,7 +103,7 @@ awk -v min="${MIN_ALIGNED_BP}" 'NR % 2 == 1 { h = $0; next }
     { s = $0; n = gsub(/[^-.]/, "", s); id = substr(h, 2); print id "\t" n > "asv-aligned-bases.tsv"
       if (n >= min) print h "\n" $0 }' \
   <(seqkit seq -w 0 query.fasta) > query-filtered.fasta
-echo "ASVs in query: $(grep -c '>' query-filtered.fasta) of $(grep -c '>' asvs-screened.fasta)"
+echo "ASVs in query: $(grep -c '>' query-filtered.fasta) of $(grep -c '>' asvs-to-align.fasta)"
 
 # Taxonomy for exactly the references being placed on: reference-taxonomy.tsv still
 # lists the pruned references, so filter it to the IDs in reference.fasta.

@@ -596,7 +596,7 @@ Oedogoniales will place near the other Chlorophyceae. Rerun the script after any
 04/04b; 05b stops if a search's `reference-pruned.treefile` is older than its
 `reference.treefile`.
 
-## 7. ASV placement (not yet run)
+## 7. ASV placement
 
 Since 2026-11-18 placement runs in two parts, because the ASVs are placed on four
 trees (searches 1–4, the ones the AU test in 04d did not reject; step 6, open items).
@@ -606,20 +606,22 @@ The part that does not depend on the tree runs once.
 
 1. Screen ASVs against SILVA with VSEARCH at 90% identity. An ASV is flagged as
    non-eukaryote only if none of its top hits is eukaryotic.
-2. Add ASVs to the pruned trimmed alignment (`PLACE_REF_ALN`, from
+2. Orient ASVs to the references (`vsearch --orient`, a safeguard; all were already
+   forward), then add them to the pruned trimmed alignment (`PLACE_REF_ALN`, from
    `04c-prune-references.R`) without changing its columns
    (`mafft --6merpair --keeplength --addfragments`).
 3. Split references from queries (`epa-ng --split`) and drop ASVs with fewer than 150
    aligned bases.
 4. Write `placement-taxonomy.tsv`, the taxonomy of exactly the references placed on
-   (`reference-taxonomy.tsv` still lists the pruned *Bulbochaete*), and the Amorphea
+   (`reference-taxonomy.tsv` still lists the pruned references), and the Amorphea
    outgroup from it.
 
 `05b-place-asvs.slurm` (Slurm array; task N places on
 `04-tree/search-N/reference-pruned.treefile`, output in `05-placement/search-N/`):
 
 5. Fit GTR+G4+F on the fixed tree with `raxml-ng --evaluate`.
-6. Place ASVs with EPA-ng, using that model and `--rate-scalers on`.
+6. Place ASVs with EPA-ng, using that model and `--rate-scalers off` (not `on`; see
+   "EPA-ng per-rate scalers" below).
 7. Summarize with `gappa examine graft`, `edpl` and `assign`, rooting on Amorphea.
 
 ```
@@ -632,9 +634,139 @@ robustness: an ASV whose assignment is the same on all four is robust to the
 uncertainty in the tree, and one whose assignment changes is flagged. If 04d is rerun
 and a different set of searches survives, change `--array` in 05b.
 
+`05c-flag-placements.R` (after 05b; R on a login node, about 30 s):
+
+8. Flag each ASV on each tree: `artifact` if the ASV holds Illumina adapter
+   sequence (Nextera or TruSeq), else `long_pendant` if its best placement has a
+   pendant length > 1 substitution/site, else `ok`. Writes
+   `search-N/placement-flags.tsv` and `placement-flags-all.tsv` (all trees side by
+   side, `ok_all` = ok on every tree).
+
+`05d-compare-assignments.R` (after 05c; R on a login node, about 30 s):
+
+9. Compare each ok_all ASV's label across searches 1–4. The **robust label** is the
+   set of ranks all four trees agree on, and it is the label to report. Also writes
+   robustness by group and by pendant length, supergroup moves, edge pile-ups and
+   the watched edges, in `05-placement/compare/` (full list in the script header).
+
+```
+module load GCC/13.3.0 OpenMPI/5.0.3 R-bundle-CRAN/2024.11
+Rscript 05c-flag-placements.R
+Rscript 05d-compare-assignments.R
+```
+
+### Placement runs
+
+| run | jobs | references | EPA-ng scalers | kept in |
+|---|---|---|---|---|
+| 1 | 05a 20640338, 05b 20640339 | 4,244 (*Bulbochaete* pruned) | on (wrong) | `05-placement-run1/` |
+| 2 | 05a 20658768, 05b 20658769 | 4,242 (+ 2 Amoebozoa pruned) | on (wrong) | `05-placement-run2-ratescalers/` |
+| 3 | 05a 20659238, 05b 20659239 | 4,242 | off | `05-placement/` (current) |
+
+Runs 1 and 2 placed ASVs wrongly. Everything below that depends on where ASVs were
+placed comes from run 3. The ASV-level findings (adapters, SILVA) do not depend on
+placement and hold for all runs.
+
+### ASV input (all runs)
+
+All 05a jobs completed in about 4.5 min. Of 27,559 ASVs, 671 were removed as
+non-eukaryote, leaving 26,888. None had fewer than 150 aligned bases (minimum 217,
+median 373), so all 26,888 were placed.
+
+- **Adapter read-through.** 1,097 ASVs contain Nextera or TruSeq adapter sequence,
+  often with long poly-G/poly-C runs (for example, a 472-base "ASV" that is mostly
+  adapter and homopolymer around a short 18S piece). Some report "100% identity" to
+  SILVA or to a reference, but over 1–2 aligned columns, so those hits mean nothing.
+  The adapters should have been trimmed upstream, in the ASV pipeline. Homopolymer
+  runs as a separate rule add nothing (2 ASVs without adapter, both place well).
+- **SILVA plant hits are not plants.** 5,718 ASVs best-hit two SILVA plant assembly
+  records, `GETW01000685.17.1581` (*Euphorbia*, TSA) and
+  `MKYQ01000782.1462540.1464118` (*Citrus*, WGS), at 90–96%. Against the PR2
+  references these ASVs match choanoflagellates, fungi, Discosea, ciliates and
+  others. Those two SILVA records are likely contaminated, so the SILVA best-hit
+  taxonomy in `silva-best-hit.tsv` is not reliable for them. The screen only drops
+  non-eukaryotes, so this did not change which ASVs were placed.
+- Orientation (run 3): `vsearch --orient` found 26,223 ASVs forward, 0 reverse and
+  665 undetermined. Orientation was never a problem.
+
+### EPA-ng per-rate scalers (found 2026-11-23)
+
+Pruning two references (run 2) changed far more than it should have: among ASVs
+whose alignment row was identical in runs 1 and 2, only 60% kept the same search-1
+label. Tests on a compute node (search 1 tree, run-2 inputs, EPA-ng 0.3.8) showed:
+
+- With `--rate-scalers on`, the same ASV went to different edges depending on which
+  other queries were placed with it (alone, in a batch of 206, or in the full 26,888).
+  EPA-ng was deterministic for a given batch.
+- With `--rate-scalers on --no-heur`, 205 of 206 queries went to the same short
+  internal edge with LWR 1.0. That is not a possible likelihood result.
+- Ground truth: 135 ASVs ≥ 99.5% identical to a single reference over ≥ 300 bases.
+  Share placed on that reference's own terminal edge:
+
+  | run | correct edge |
+  |---|---|
+  | run 1, search 1 (scalers on) | 58/135 (43%) |
+  | run 2, search 1 (scalers on) | 60/135 (44%) |
+  | test batch, scalers off | 113/135 (84%) |
+  | test batch, scalers off, `--no-heur` | 113/135 (84%) |
+  | run 3, searches 1 / 2 / 3 / 4 | 113 / 106 / 111 / 105 |
+
+With scalers off, the heuristic and exhaustive searches agree, and the full run
+gives the same answers as the small test batch, so placement no longer depends on
+the batch. EPA-ng still uses per-site scaling, so underflow is still handled.
+raxml-ng enables per-rate scalers by itself for the model fit; that is a separate
+implementation and its log-likelihoods are unaffected. The test files are in
+`/scratch/user/skhu/epa-batch-test/`.
+
+Consequence: the long-pendant counts, Amoebozoa pile-up, sink references and
+across-tree numbers recorded from run 1 on 2026-11-23 were artifacts of this bug, and
+have been replaced below. The two Amoebozoa references pruned in run 2
+(`EU446346.1.1543_U`, `JN638031.1.2085_U`) were chosen from run-1 placements, so the
+evidence for pruning them is void (open items).
+
+### Results, run 3
+
+05c:
+
+| search | artifact | long_pendant | ok |
+|---|---|---|---|
+| 1 | 1,097 | 713 | 25,078 |
+| 2 | 1,097 | 739 | 25,052 |
+| 3 | 1,097 | 662 | 25,129 |
+| 4 | 1,097 | 702 | 25,089 |
+
+24,973 ASVs are ok on all four trees. Search-1 supergroups (all ASVs, flagged
+included): TSAR 19,176, Obazoa 3,020, Amoebozoa 1,862 (372 long_pendant), Haptista
+1,048, Archaeplastida 604, Excavata 533, Eukaryota only 365, Cryptista 155.
+
+05d: 83.0% of ok_all ASVs keep every rank of their search-1 label on all four trees.
+Agreement on all four trees by depth: 95.9% (supergroup), 95.0%, 88.2%, 81.8%, 78.1%
+(depth 6). By pendant length (search 1):
+
+| pendant | ASVs | same supergroup | same at depth 4 | same at depth 6 |
+|---|---|---|---|---|
+| ≤ 0.05 | 10,089 | 100% | 96.2% | 88.5% |
+| 0.05–0.1 | 3,118 | 99.8% | 94.2% | 86.4% |
+| 0.1–0.25 | 6,051 | 98.0% | 89.7% | 78.9% |
+| 0.25–0.5 | 4,231 | 89.4% | 75.5% | 59.2% |
+| 0.5–0.75 | 1,112 | 70.6% | 51.5% | 41.5% |
+| 0.75–1 | 372 | 68.3% | 48.9% | 41.1% |
+
+By group at supergroup level: TSAR 98.8–99.0%, Haptophyta 99.8%, Opisthokonta
+92.2%, Apusomonada 94.3%, Tubulinea 91.3%, Chlorophyta 90.2%. Less robust:
+Discosea 71.6%, Metamonada 77.7%, Rhodophyta 49.7%, "Eukaryota only" 34.8%.
+
+Edge pile-ups are now the same references on all four trees: MAST-3I (280 ASVs),
+Dino-Group-III, *Chrysochromulina parva*, *Anaeramoeba flamelloides* (about 200–250
+each). These are short tips of lineages common in deep-sea samples, not long-branch
+sinks.
+
+Watched edges: Foraminifera stem 0–3 ASVs (monophyletic on all four trees);
+Nephroselmidaceae 4–6; Malawimonadidae 8–13; *Paravannella* 14–32. No pile-up.
+
 ## Corrections made along the way
 
-None of these affected a final output.
+Only the last one (EPA-ng scalers) affected outputs.
 
 | problem | fix |
 |---|---|
@@ -644,6 +776,7 @@ None of these affected a final output.
 | `rmdir` stopped the export job on QIIME's non-empty `tmp` folder after files had moved | Replaced with `rm -rf`; rerun not needed, count confirmed at 240,201 |
 | `check-alignment.slurm` crashed from `head` under `pipefail` | Replaced with an `awk` limit |
 | `seqkit grep` rewrapped sequences at 60 columns, giving a false ASV coverage result (n = 11,400) | Added `-w 0` and recomputed the result |
+| EPA-ng `--rate-scalers on` placed ASVs wrongly (43% correct on a ground-truth set; results depended on the query batch) | `--rate-scalers off` (84% correct); placement rerun as run 3 (step 7). This one **did** affect outputs: runs 1–2 are invalid |
 
 ## Open items
 
@@ -697,8 +830,30 @@ None of these affected a final output.
   converge in either earlier tree. Supports on the enforced groups from a constrained run
   are not measurements and must not be reported.
 - Submitted 2026-11-21: 05a (job 20640338), then the 05b array on searches 1–4
-  (job 20640339, `afterok` on 05a; step 7). Next: check the logs, then compare each
-  ASV's assignment across the four trees.
+  (job 20640339, `afterok` on 05a; step 7).
+- Done 2026-11-23: 05 reviewed; adapter artifacts and long-pendant ASVs found and
+  flagged with `05c-flag-placements.R` (step 7, first placement run).
+- Done 2026-11-23: across-tree comparison, `05d-compare-assignments.R` (step 7).
+- Done 2026-11-23: pruned `EU446346.1.1543_U` (UI13E03, the only reference of that
+  lineage) and `JN638031.1.2085_U` (*Squamamoeba*) as long-branch sinks (run 2). Then
+  found that EPA-ng `--rate-scalers on` misplaced ASVs; fixed in 05b and rerun (run 3,
+  step 7). The sink evidence came from the broken placements, so the pruning is
+  unsupported.
+- Decided 2026-11-25: both restored (user's choice), so only *Bulbochaete* is pruned
+  (4,244 references). Tree-only check before deciding (no placements used): both move
+  between searches 1–4, across the Discosea/Evosea split. `EU446346` (terminal ~0.67)
+  sits with Himatismenida (search 1), Myxogastria (2, 3), and Archamoebea (4).
+  `JN638031` (terminal ~1.6) sits in Vannellida (1), with Myxogastria (2), and next to
+  *Protostelium* (3, 4), and never with the other Himatismenida. Unlike *Bulbochaete*,
+  they stay inside Amoebozoa. Run 3 moved to `05-placement-run3-pruned/`. 04c rerun;
+  05a job 20704769, 05b array job 20704771 (`afterok`) submitted = run 4. To do after
+  run 4: 05c, 05d, ground-truth score (`score.py`), compare with run 3, and check ASVs
+  placed on or next to the two restored references.
+- `05c` and `05d` overwrite `05-placement/`; runs 1 and 2 are kept for reference in
+  `05-placement-run1/`, `05-placement-run2-ratescalers/` and `05-placement-run3-pruned/`.
+  Delete them once the final run is accepted.
+- Upstream: 1,097 ASVs in `ref-seqs-deepsea-DB_052025.fasta` contain Illumina adapter
+  sequence. Find which source dataset(s) they come from and trim adapters there.
 - `smoke-test.slurm` still calls the old `05-place-asvs.slurm` and does not run 04b,
   04c or 04d, so it cannot test placement. Update it before relying on it again.
 - Check whether the longest branches (for example `JX481311.1.1276_G`, `EF616484.1.1801_U`)

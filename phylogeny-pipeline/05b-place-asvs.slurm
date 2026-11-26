@@ -70,13 +70,18 @@ MODEL=$(cut -d',' -f1 reference-model.raxml.bestModel)
 echo "Model: ${MODEL}"
 
 echo "Place ASVs"
+# --rate-scalers off: with per-rate scalers on, EPA-ng 0.3.8 misplaced ASVs on this
+# tree. Only 58 of 150 ASVs >= 99.5% identical to a single reference landed on that
+# reference's branch (113 with scalers off), results changed with the batch of queries
+# placed together, and with --no-heur all queries went to one edge. Tested 2026-11-23,
+# PROTOCOL.md section 7. Per-site scaling still guards against underflow.
 mkdir -p epa
 epa-ng \
   --ref-msa "${PLACE_DIR}/reference.fasta" \
   --tree reference-model.raxml.bestTree \
   --query "${PLACE_DIR}/query-filtered.fasta" \
   --model "${MODEL}" \
-  --rate-scalers on \
+  --rate-scalers off \
   --threads "${THREADS}" \
   --outdir epa \
   --redo
