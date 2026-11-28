@@ -659,12 +659,13 @@ Rscript 05d-compare-assignments.R
 
 | run | jobs | references | EPA-ng scalers | kept in |
 |---|---|---|---|---|
-| 1 | 05a 20640338, 05b 20640339 | 4,244 (*Bulbochaete* pruned) | on (wrong) | `05-placement-run1/` |
-| 2 | 05a 20658768, 05b 20658769 | 4,242 (+ 2 Amoebozoa pruned) | on (wrong) | `05-placement-run2-ratescalers/` |
-| 3 | 05a 20659238, 05b 20659239 | 4,242 | off | `05-placement/` (current) |
+| 1 | 05a 20640338, 05b 20640339 | 4,244 (*Bulbochaete* pruned) | on (wrong) | deleted 2026-11-28 |
+| 2 | 05a 20658768, 05b 20658769 | 4,242 (+ 2 Amoebozoa pruned) | on (wrong) | deleted 2026-11-28 |
+| 3 | 05a 20659238, 05b 20659239 | 4,242 | off | `05-placement-run3-pruned/` |
+| 4 | 05a 20704769, 05b 20704771 | 4,244 (2 Amoebozoa restored) | off | `05-placement/` (final) |
 
-Runs 1 and 2 placed ASVs wrongly. Everything below that depends on where ASVs were
-placed comes from run 3. The ASV-level findings (adapters, SILVA) do not depend on
+Runs 1 and 2 placed ASVs wrongly. Placement results below come from run 3 unless marked
+run 4. Run 4 is the final placement (accepted 2026-11-28). The ASV-level findings (adapters, SILVA) do not depend on
 placement and hold for all runs.
 
 ### ASV input (all runs)
@@ -764,6 +765,34 @@ sinks.
 Watched edges: Foraminifera stem 0–3 ASVs (monophyletic on all four trees);
 Nephroselmidaceae 4–6; Malawimonadidae 8–13; *Paravannella* 14–32. No pile-up.
 
+### Results, run 4 (EU446346 and JN638031 restored, 4,244 references)
+
+05c, 05d and `score.py` run 2026-11-28. Run 3 values in brackets.
+
+| search | long_pendant | ok | ground truth (correct edge of 135) |
+|---|---|---|---|
+| 1 | 815 [713] | 24,976 [25,078] | 113 [113] |
+| 2 | 814 [739] | 24,977 [25,052] | 106 [106] |
+| 3 | 766 [662] | 25,025 [25,129] | 111 [111] |
+| 4 | 780 [702] | 25,011 [25,089] | 105 [105] |
+
+ok on all four trees: 24,906 [24,973]. 05d: 83.6% [83.0%] of ok_all ASVs fully robust;
+agreement by depth 95.8%, 94.8%, 88.0%, 81.8%, 78.0% [95.9, 95.0, 88.2, 81.8, 78.1].
+Ground truth is identical to run 3.
+
+ASVs whose best placement is on a restored reference's terminal edge (all ASVs):
+
+| search | EU446346 | JN638031 |
+|---|---|---|
+| 1 | 20 (median pendant 0.48) | 23 (1.03) |
+| 2 | 4 (0.73) | 30 (0.81) |
+| 3 | 24 (1.09) | 54 (0.83) |
+| 4 | 12 (0.47) | 37 (0.90) |
+
+The two references draw 4–54 ASVs each, mostly at long pendants, and the counts change
+between searches as the references move. Restoring them adds about 100 long_pendant
+ASVs per search and leaves the robust-label results almost unchanged.
+
 ## Corrections made along the way
 
 Only the last one (EPA-ng scalers) affected outputs.
@@ -849,9 +878,16 @@ Only the last one (EPA-ng scalers) affected outputs.
   05a job 20704769, 05b array job 20704771 (`afterok`) submitted = run 4. To do after
   run 4: 05c, 05d, ground-truth score (`score.py`), compare with run 3, and check ASVs
   placed on or next to the two restored references.
-- `05c` and `05d` overwrite `05-placement/`; runs 1 and 2 are kept for reference in
-  `05-placement-run1/`, `05-placement-run2-ratescalers/` and `05-placement-run3-pruned/`.
-  Delete them once the final run is accepted.
+- Done 2026-11-28: run 4 analysed (step 7, results run 4): ground truth unchanged, about 100
+  more long_pendant ASVs per search, 4–54 ASVs on each restored reference's edge.
+- Decided 2026-11-28: run 4 (`05-placement/`, 4,244 references, searches 1–4) is the
+  final placement. Restoring the two references did not change the ground-truth score
+  or the robust-label results, and the extra ASVs on them are flagged long_pendant by
+  05c, so they are excluded from the robust set.
+- `05c` and `05d` overwrite `05-placement/`. Done 2026-11-28: `05-placement-run1/` and
+  `05-placement-run2-ratescalers/` deleted (invalid, `--rate-scalers on`); their results
+  are recorded above. `05-placement-run3-pruned/` is kept as the run-4 comparison until
+  the write-up is done.
 - Upstream: 1,097 ASVs in `ref-seqs-deepsea-DB_052025.fasta` contain Illumina adapter
   sequence. Find which source dataset(s) they come from and trim adapters there.
 - `smoke-test.slurm` still calls the old `05-place-asvs.slurm` and does not run 04b,

@@ -1,12 +1,48 @@
 # Database Darkly v2 — phylogenetic placement pipeline
 
+## Status (2026-11-28)
+
+**Methods so far.** Nuclear eukaryote 18S sequences of 1,200–3,000 bp from PR2 5.1.1
+were clustered at 97% identity with VSEARCH and capped by taxon (one per named protist
+genus, up to five per unnamed environmental genus, one per family in Metazoa, Fungi
+and Streptophyta). Then 178 references were added by hand to keep deeply branching
+lineages the filters had removed. The references were aligned with MAFFT (FFT-NS-i),
+and columns with sequence in fewer than 10% of references were removed with trimAl
+(2,206 columns). Reference trees were inferred with IQ-TREE 2 (GTR+F+R10) in five
+searches with different seeds under a backbone constraint enforcing only groups with
+strong phylogenomic support (Amorphea, Opisthokonta, Metazoa, Fungi, Amoebozoa,
+Rhizaria, Alveolata, Stramenopiles, Discoba, Rhodophyta), plus one unconstrained
+search. Search 1 had the highest likelihood and was chosen. One unstable long-branch
+reference (*Bulbochaete*) was pruned, leaving 4,244 references. An AU test did not
+reject searches 1–4. Of the 27,559 ASVs, 671 were removed as non-eukaryote after a
+VSEARCH screen against SILVA 138. The remaining 26,888 were added to the fixed
+alignment with MAFFT (`--addfragments --keeplength`) and placed with EPA-ng
+(`--rate-scalers off`, GTR+G4+F fitted with RAxML-NG) on each of searches 1–4. The
+placements were summarized with gappa, rooted on Amorphea. ASVs were flagged as
+adapter artifacts (1,097) or long-pendant placements (pendant > 1 substitution/site).
+The reported label is the set of ranks on which all four trees agree. In the final run
+(run 4), 24,906 ASVs are unflagged on all four trees. 83.6% of them keep every rank
+across trees, and 95.8% agree at supergroup level. On a ground-truth set of 135 ASVs
+≥ 99.5% identical to one reference, 105–113 were placed on the correct edge.
+
+**Next steps.** Find which source datasets the 1,097 adapter-containing ASVs come
+from, trim the adapters in the upstream ASV pipeline, and rerun placement (05a–05d)
+on the cleaned ASVs. Check whether the longest reference branches (for example
+`JX481311.1.1276_G`) reflect real fast evolution or misalignment or chimeras. Update
+`smoke-test.slurm` for the current 04b–05d steps before relying on it again. Then
+write up the results from the search-1 tree with robust labels, and delete the run-3
+comparison folder (`05-placement-run3-pruned/`) once that is done. Full details,
+decisions and job IDs are in `PROTOCOL.md`.
+
+## About
+
 Builds a eukaryote-wide 18S reference tree from PR2 5.1.1 and places the 27,559
 deep-sea ASVs on it. The ASVs are about 380 bp, too short to resolve deep
 relationships in a tree of their own, so the tree comes from near-full-length
 references and stays fixed during placement.
 
 All steps have run end to end on a small sample with `smoke-test.slurm` (147
-references, 271 ASVs). The full-size run has not finished yet.
+references, 271 ASVs), and the full-size run is complete (run 4, 2026-11-28).
 
 ## Running on Grace
 
