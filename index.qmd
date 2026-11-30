@@ -21,7 +21,7 @@ There are three primary goals of this project: (1) Complement our comprehensive 
 **Version 2.1 — 1 November 2026.** [Zenodo record 10.5281/zenodo.15496977](https://zenodo.org/records/15496977), CC BY 4.0. Adds the compiled functional annotation database; the version 2 sequence data release (May 2025) is unchanged.
 
 | What | Status |
-|------|--------|
+|-------------------------------|-----------------------------------------|
 | ASVs (18S rRNA gene, V4) | **27,559** |
 | Vent fields | Piccard, Von Damm, Gorda Ridge, Axial Seamount (incl. Axial 2022 and 2023) |
 | Samples | 176 |
@@ -66,10 +66,10 @@ This prints where each released file belongs and downloads the PR2 reference tab
 
 ## Contributors
 
--   Sarah Hu (PI, TAMU)
--   Abby Day (Undergrad, TAMU)
--   Madeleine Lerma (Undergrad, TAMU)
--   Meagan Sonsel (Undergrad, TAMU)
--   Siddarth Seshampally (Undergrad, TAMU)
--   Alexis Adams (PhD student, TAMU)
--   Kayla Nedd (PhD student, TAMU)
+- Sarah Hu (PI, TAMU)
+- Abby Day (Undergrad, TAMU)
+- Madeleine Lerma (Undergrad, TAMU)
+- Meagan Sonsel (Undergrad, TAMU)
+- Siddarth Seshampally (Undergrad, TAMU)
+- Alexis Adams (PhD student, TAMU)
+- Kayla Nedd (PhD student, TAMU)

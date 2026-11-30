@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#current-release" id="toc-current-release" class="nav-link" data-scroll-target="#current-release"><span class="header-section-number">1.1</span> Current release</a>
   <ul class="collapse">
-  <li><a href="#what-is-new-since-version-1" id="toc-what-is-new-since-version-1" class="nav-link" data-scroll-target="#what-is-new-since-version-1"><span class="header-section-number">1.1.1</span> What is new since version 1</a></li>
+  <li><a href="#what-is-new-in-version-2.1" id="toc-what-is-new-in-version-2.1" class="nav-link" data-scroll-target="#what-is-new-in-version-2.1"><span class="header-section-number">1.1.1</span> What is new in version 2.1</a></li>
   </ul></li>
   <li><a href="#origin-of-data" id="toc-origin-of-data" class="nav-link" data-scroll-target="#origin-of-data"><span class="header-section-number">1.2</span> Origin of data</a></li>
   <li><a href="#how-to-cite" id="toc-how-to-cite" class="nav-link" data-scroll-target="#how-to-cite"><span class="header-section-number">1.3</span> How to cite</a></li>
@@ -213,11 +213,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>There are three primary goals of this project: (1) Complement our comprehensive sequence database of deep-sea microbial eukaryotic diversity with metadata on taxonomic nomenclature (Costello et al.&nbsp;2013; Horton et al.&nbsp;2017), tree of life placement (e.g., iTOL and Open Tree of Life Letunic and Bork 2021; Michonneau et al.&nbsp;2016; OpenTreeOfLife et al.&nbsp;2019), a functional trait database (e.g., cell morphology, motility, ploidy, etc.; Ramond et al.&nbsp;2019), and accounts of planktonic protist interactions (Bjorbækmo et al.&nbsp;2020), (2) to highlight the number of taxonomic lineages that are severely lacking representation in the sequence reference database (Guillou et al.&nbsp;2012), and (3) to look for patterns in the assignment of the phylogenetically elusive protists that may be related to fluid geochemistry or biogeography.</p>
 <section id="current-release" class="level2" data-number="1.1">
 <h2 data-number="1.1" class="anchored" data-anchor-id="current-release"><span class="header-section-number">1.1</span> Current release</h2>
-<p><strong>Version 2 — data release, May 2025.</strong> <a href="https://zenodo.org/records/15496977">Zenodo record 10.5281/zenodo.15496977</a>, CC BY 4.0.</p>
+<p><strong>Version 2.1 — 1 November 2026.</strong> <a href="https://zenodo.org/records/15496977">Zenodo record 10.5281/zenodo.15496977</a>, CC BY 4.0. Adds the compiled functional annotation database; the version 2 sequence data release (May 2025) is unchanged.</p>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 42%">
-<col style="width: 57%">
+<col style="width: 43%">
+<col style="width: 56%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -253,8 +253,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tbody>
 </table>
 <p>Taxonomy was assigned by <code>classify-consensus-vsearch</code> against PR2 5.0.0 and carried onto PR2 5.1.1 through the official taxon crosswalk; 94.6% of taxa have an identical nine-rank path between those two releases. See the version manifest in <code>annotation-pipeline/VERSIONS.md</code> for what this does and does not change.</p>
-<section id="what-is-new-since-version-1" class="level3" data-number="1.1.1">
-<h3 data-number="1.1.1" class="anchored" data-anchor-id="what-is-new-since-version-1"><span class="header-section-number">1.1.1</span> What is new since version 1</h3>
+<section id="what-is-new-in-version-2.1" class="level3" data-number="1.1.1">
+<h3 data-number="1.1.1" class="anchored" data-anchor-id="what-is-new-in-version-2.1"><span class="header-section-number">1.1.1</span> What is new in version 2.1</h3>
 <ul>
 <li><strong>Axial Seamount 2022 and 2023</strong> added, taking the database from 17,934 to 27,559 ASVs. ASV identifiers are sequence hashes, so every version 1 identifier persists unchanged.</li>
 <li><strong>PR2 5.1.1</strong> replaces the version 4.x taxonomy used in version 1. The supergroup scheme changed substantially — <code>Hacrobia</code> no longer exists, and <code>Alveolata</code>, <code>Stramenopiles</code> and <code>Rhizaria</code> are now divisions within <code>TSAR</code>.</li>
@@ -272,7 +272,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h2 data-number="1.3" class="anchored" data-anchor-id="how-to-cite"><span class="header-section-number">1.3</span> How to cite</h2>
 <p>Please cite both the data release and the originating survey.</p>
 <blockquote class="blockquote">
-<p>Hu, S. K. (2025). <em>Database Darkly files</em> (Version 2) [Data set]. Zenodo. <a href="https://doi.org/10.5281/zenodo.15496977" class="uri">https://doi.org/10.5281/zenodo.15496977</a></p>
+<p>Hu, S. K. (2026). <em>Database Darkly files</em> (Version 2.1) [Data set]. Zenodo. <a href="https://doi.org/10.5281/zenodo.15496977" class="uri">https://doi.org/10.5281/zenodo.15496977</a></p>
 </blockquote>
 <blockquote class="blockquote">
 <p>Hu, S. K., Smith, A. R., Anderson, R. E., Sylva, S. P., Setzer, M., Steadmon, M., Frank, K. L., Chan, E. W., Lim, D. S. S., German, C. R., Breier, J. A., Lang, S. Q., Butterfield, D. A., Fortunato, C. S., Seewald, J. S., &amp; Huber, J. A. (2022). Globally-distributed microbial eukaryotes exhibit endemism at deep-sea hydrothermal vents. <em>Molecular Ecology</em>, 32(23), 6580–6598. <a href="https://doi.org/10.1111/mec.16745" class="uri">https://doi.org/10.1111/mec.16745</a></p>
